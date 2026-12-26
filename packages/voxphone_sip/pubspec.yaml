@@ -1,0 +1,20 @@
+name: voxphone_sip
+description: Windows and macOS native plugin for VOXPHONE. Wraps PJSIP (pjsua2) behind a Flutter method channel.
+version: 1.0.0
+publish_to: none
+
+environment:
+  sdk: ">=3.6.0 <4.0.0"
+  flutter: ">=3.27.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+flutter:
+  plugin:
+    platforms:
+      windows:
+        pluginClass: VoxphoneSipPluginCApi
+      macos:
+        pluginClass: VoxphoneSipMacPlugin
