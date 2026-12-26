@@ -1,5 +1,7 @@
 # VOXPHONE macOS plugin: the shared C++ SIP engine on top of PJSIP (built by tools/build_pjsip_macos.sh).
 pjsip = ENV['VOX_PJSIP_DIR'] || File.expand_path('../../../build/pjsip_mac', __dir__)
+# The engine is built for the Mac that builds the app: the other architecture is excluded from the link.
+skip_arch = `uname -m`.strip == 'arm64' ? 'x86_64' : 'arm64'
 libs = Dir.glob(File.join(pjsip, 'lib', 'lib*.a')).map { |f| File.basename(f, '.a').sub(/^lib/, '') }.sort
 
 Pod::Spec.new do |s|
@@ -23,11 +25,11 @@ Pod::Spec.new do |s|
     'HEADER_SEARCH_PATHS' => "$(inherited) \"#{pjsip}/include\"",
     'LIBRARY_SEARCH_PATHS' => "$(inherited) \"#{pjsip}/lib\"",
     'OTHER_LDFLAGS' => '$(inherited) ' + libs.map { |l| "-l#{l}" }.join(' '),
-    'EXCLUDED_ARCHS' => 'x86_64'
+    'EXCLUDED_ARCHS' => skip_arch
   }
   s.user_target_xcconfig = {
     'LIBRARY_SEARCH_PATHS' => "$(inherited) \"#{pjsip}/lib\"",
     'OTHER_LDFLAGS' => '$(inherited) ' + libs.map { |l| "-l#{l}" }.join(' ') + ' -lc++',
-    'EXCLUDED_ARCHS' => 'x86_64'
+    'EXCLUDED_ARCHS' => skip_arch
   }
 end
