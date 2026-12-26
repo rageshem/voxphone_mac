@@ -16,7 +16,7 @@ env:
 
 jobs:
   mac:
-    runs-on: macos-14
+    runs-on: ${{ vars.MAC_RUNNER || 'macos-latest' }}   # macos-latest = Apple Silicon; set the repository variable MAC_RUNNER to macos-13 for an Intel build
     permissions:
       contents: write      # only to publish the app as a release
     timeout-minutes: 90
