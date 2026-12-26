@@ -1,36 +1,65 @@
-# This is a basic workflow to help you get started with Actions
+# Builds VOXPHONE for macOS (Apple Silicon) in GitHub Actions: nothing to install on a Mac.
+# Put the content of the source_mac folder at the root of a PRIVATE repository and push; or Actions > Run workflow.
+# The finished app is attached to a pre-release as VOXPHONE-mac-<version>.zip (ad-hoc signed, see HOW_TO_BUILD_MAC.md).
+name: Build VOXPHONE macOS
 
-name: CI
-
-# Controls when the workflow will run
 on:
-  # Triggers the workflow on push or pull request events but only for the "main" branch
+  workflow_dispatch: {}
   push:
-    branches: [ "main" ]
-  pull_request:
-    branches: [ "main" ]
+    branches: [main]
 
-  # Allows you to run this workflow manually from the Actions tab
-  workflow_dispatch:
+permissions:
+  contents: read
 
-# A workflow run is made up of one or more jobs that can run sequentially or in parallel
+env:
+  PJ_VERSION: "2.15"
+
 jobs:
-  # This workflow contains a single job called "build"
-  build:
-    # The type of runner that the job will run on
-    runs-on: ubuntu-latest
-
-    # Steps represent a sequence of tasks that will be executed as part of the job
+  mac:
+    runs-on: macos-14
+    permissions:
+      contents: write      # only to publish the app as a release
+    timeout-minutes: 90
     steps:
-      # Checks-out your repository under $GITHUB_WORKSPACE, so your job can access it
       - uses: actions/checkout@v4
 
-      # Runs a single command using the runners shell
-      - name: Run a one-line script
-        run: echo Hello, world!
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
 
-      # Runs a set of commands using the runners shell
-      - name: Run a multi-line script
+      - name: PJSIP cache
+        id: pjcache
+        uses: actions/cache@v4
+        with:
+          path: build/pjsip_mac
+          key: pjsip-mac-${{ env.PJ_VERSION }}-${{ hashFiles('tools/build_pjsip_macos.sh') }}
+
+      - name: Build PJSIP
+        if: steps.pjcache.outputs.cache-hit != 'true'
+        run: bash tools/build_pjsip_macos.sh
+
+      - name: Create the macOS project
+        run: bash tools/setup_macos.sh
+
+      - name: Build the app
         run: |
-          echo Add other actions to build,
-          echo test, and deploy your project.
+          VER="1.1.${{ github.run_number }}"
+          flutter pub get
+          flutter build macos --release --build-name="$VER" --build-number="${{ github.run_number }}" --dart-define=APP_VERSION="$VER"
+
+      - name: Package
+        run: |
+          VER="1.1.${{ github.run_number }}"
+          APP="build/macos/Build/Products/Release/VOXPHONE.app"
+          test -d "$APP"
+          codesign --force --deep --sign - "$APP"      # ad-hoc signature: runs on this Mac family without a developer account
+          ditto -c -k --keepParent "$APP" "VOXPHONE-mac-$VER.zip"
+          echo "VER=$VER" >> "$GITHUB_ENV"
+
+      - name: Publish as a pre-release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "mac-build-${{ github.run_number }}-${{ github.run_attempt }}" "VOXPHONE-mac-$VER.zip" \
+            --prerelease --title "VOXPHONE for Mac $VER" --notes "Ad-hoc signed build. First start: right-click the app > Open."
